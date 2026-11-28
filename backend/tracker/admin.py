@@ -6,3 +6,4 @@ admin.site.register(Category)
 admin.site.register(Budget)
 admin.site.register(Expense)
 admin.site.register(Profile)
+# yMyAagrY0Lg
