@@ -2,7 +2,9 @@
 // "en-IN" gives Indian digit grouping, e.g. 1,00,000.00
 export function formatMoney(value) {
   const number = Number(value);
-  if (Number.isNaN(number)) return "₹0.00";
+  if (value === null || value === undefined || value === "" || !Number.isFinite(number)) {
+    return "₹0.00";
+  }
   return (
     "₹" +
     number.toLocaleString("en-IN", {

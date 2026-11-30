@@ -186,7 +186,7 @@ export default function Expenses() {
                       {expense.description && <div className="muted">{expense.description}</div>}
                     </td>
                     <td>{expense.category_name}</td>
-                    <td>{expense.created_by_name ?? "-"}</td>
+                    <td>{expense.created_by ?? "-"}</td>
                     <td className="right">{formatMoney(expense.amount)}</td>
                     <td>
                       {canChange && (

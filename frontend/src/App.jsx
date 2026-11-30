@@ -5,6 +5,8 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Household from "./pages/Household";
 import Budgets from "./pages/Budgets";
+import Expenses from "./pages/Expenses";
+
 
 // Each <Route> says: "when the URL is this path, show this page."
 export default function App() {
@@ -39,7 +41,14 @@ export default function App() {
           </ProtectedRoute>
         }
       />
-      {/* Later, add  /expenses and /budgets the same way */}
+      <Route
+        path="/expenses"
+        element={
+          <ProtectedRoute>
+            <Expenses />
+          </ProtectedRoute>
+        }
+      />
 
       {/* anything else: send to the dashboard (which sends logged-out users to login) */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

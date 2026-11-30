@@ -154,3 +154,121 @@ select {
 .danger {
   background: #dc2626;
 }
+
+
+.dashboard-header,
+.recent-header,
+.category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-header {
+  margin-bottom: 24px;
+}
+
+.dashboard-header h1 {
+  margin-bottom: 5px;
+}
+
+.dashboard-header p {
+  color: #64748b;
+}
+
+.dashboard-link {
+  display: inline-block;
+  background: #2563eb;
+  color: white;
+  text-decoration: none;
+  padding: 10px 15px;
+  border-radius: 6px;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dashboard-stats .card {
+  margin-bottom: 16px;
+}
+
+.dashboard-stats h2 {
+  margin-bottom: 0;
+  font-size: 22px;
+}
+
+.dashboard-stats p {
+  color: #64748b;
+  margin-top: 0;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: #e5e7eb;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.progress-fill.safe {
+  background: #16a34a;
+}
+
+.progress-fill.warning {
+  background: #f59e0b;
+}
+
+.progress-fill.over {
+  background: #dc2626;
+}
+
+.category-progress {
+  margin: 22px 0;
+}
+
+.category-heading span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.category-progress small {
+  color: #64748b;
+}
+
+.recent-header a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 750px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+}
