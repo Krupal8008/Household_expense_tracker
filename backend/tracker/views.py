@@ -138,27 +138,81 @@ class BudgetViewSet(viewsets.ModelViewSet):
 #i want it so owner can select created_by for other user like a drop down list or something 
 class ExpenseViewSet(viewsets.ModelViewSet):
     serializer_class = ExpenseSerializer
-    permission_classes = [IsAuthenticated,IsSameHousehold]
+    permission_classes = [IsAuthenticated]
+ 
     def get_queryset(self):
-        profile = Profile.objects.filter(
-            user=self.request.user
-        ).first()
-        if profile is None or profile.household_id is None:
-            return Expense.objects.none()
-        return Expense.objects.filter(
-            household_id=profile.household_id,
-            category__household_id=profile.household_id
-        )
+        household = require_household(self.request.user)
+        queryset = Expense.objects.filter(household=household).select_related("category")
+        # supports /api/expenses/?month=11&year=2026&category=3
+        params = self.request.query_params
+        month = int_param(params, "month")
+        year = int_param(params, "year")
+        category = int_param(params, "category")
+        if month:
+            queryset = queryset.filter(date__month=month)
+        if year:
+            queryset = queryset.filter(date__year=year)
+        if category:
+            queryset = queryset.filter(category_id=category)
+        return queryset.order_by("-date", "-id")
+ 
     def perform_create(self, serializer):
-        profile = Profile.objects.filter(
-            user=self.request.user
-        ).first()
-        if profile is None or profile.household_id is None:
-            raise PermissionDenied(
-                "Create or join a household first."
-            )
         serializer.save(
-            household=profile.household,
-            created_by=self.request.user
+            household=require_household(self.request.user),
+            created_by=self.request.user,
         )
+
+
+#dashboard
+class SummaryView(APIView):
+    # GET /api/summary/?month=11&year=2026 -> budget, spent, remaining per category.
+ 
+    permission_classes = [IsAuthenticated]
+ 
+    def get(self, request):
+        household = require_household(request.user)
+        today = timezone.localdate()
+        month = int_param(request.query_params, "month") or today.month
+        year = int_param(request.query_params, "year") or today.year
+        if not 1 <= month <= 12:
+            raise ValidationError({"month": "Must be between 1 and 12."})
+ 
+        # {category_id: budget amount} for this month
+        budgets = {
+            b.category_id: b.amount
+            for b in Budget.objects.filter(category__household=household, month=month, year=year)
+        }
+        # {category_id: total spent} for this month, summed by the database
+        spent_by_category = {
+            row["category"]: row["total"]
+            for row in Expense.objects.filter(
+                household=household, date__year=year, date__month=month
+            )
+            .values("category")
+            .annotate(total=Sum("amount"))
+        }
+ 
+        rows = []
+        total_budget = total_spent = Decimal("0.00")
+        for category in Category.objects.filter(household=household).order_by("name"):
+            budget = budgets.get(category.id, Decimal("0.00"))
+            spent = spent_by_category.get(category.id, Decimal("0.00"))
+            total_budget += budget
+            total_spent += spent
+            rows.append({
+                "category_id": category.id,
+                "category": category.name,
+                "budget": money(budget),
+                "spent": money(spent),
+                "remaining": money(budget - spent),
+            })
+ 
+        return Response({
+            "month": month,
+            "year": year,
+            "total_budget": money(total_budget),
+            "total_spent": money(total_spent),
+            "total_remaining": money(total_budget - total_spent),
+            "categories": rows,
+        })
 
