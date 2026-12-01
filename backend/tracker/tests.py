@@ -347,3 +347,17 @@ class HouseholdPermissionTests(APITestCase):
         response = self.client.get("/api/expenses/")
 
         self.assertEqual(response.status_code, 401)
+
+    def test_other_household_members_are_not_visible(self):
+
+        self.client.force_authenticate(user=self.charlie)
+
+        response = self.client.get("/api/household/members/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+        self.assertEqual(
+            response.data[0]["username"],
+            "charlie"
+        )
