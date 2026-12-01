@@ -176,7 +176,7 @@ class HouseholdPermissionTests(APITestCase):
             {
                 "category": self.food_a.id,
                 "amount": "3000.00",
-                "month": 12,
+                "month": 11,
                 "year": 2026
             },
             format="json"

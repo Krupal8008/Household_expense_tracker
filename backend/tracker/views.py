@@ -17,6 +17,7 @@ from .serializers import (
     MeSerializer,
     RegisterSerializer,
 )
+from .Permissions import OwnerCanChange, OwnExpenseOrOwner
 
 #helper functions for repetetive tasks
 def require_household(user):
@@ -97,7 +98,10 @@ class MeView(generics.RetrieveAPIView):
 
 class CategoryViewSet(viewsets.ModelViewSet):
     serializer_class = CategorySerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [
+        IsAuthenticated,
+        OwnerCanChange
+    ]
  
     def get_queryset(self):
         household = require_household(self.request.user)
@@ -119,7 +123,10 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 class BudgetViewSet(viewsets.ModelViewSet):
     serializer_class = BudgetSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [
+        IsAuthenticated,
+        OwnerCanChange
+    ]
  
     def get_queryset(self):
         household = require_household(self.request.user)
@@ -138,7 +145,10 @@ class BudgetViewSet(viewsets.ModelViewSet):
 #i want it so owner can select created_by for other user like a drop down list or something 
 class ExpenseViewSet(viewsets.ModelViewSet):
     serializer_class = ExpenseSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [
+        IsAuthenticated,
+        OwnExpenseOrOwner
+    ]
  
     def get_queryset(self):
         household = require_household(self.request.user)
