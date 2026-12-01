@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import api from "../api/client";
 import { formatErrors } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
-import { formatMoney } from "../utils/format";
+import { formatMoney } from "../utils/Format";
 import ExpenseForm from "../components/ExpenseForm";
  
 const MONTHS = [
@@ -13,6 +13,7 @@ const MONTHS = [
  
 export default function Expenses() {
   const { user } = useAuth();
+  const householdId = user.profile?.household?.id;
   const isOwner = user.profile?.role === "owner";
  
   const today = new Date();
@@ -29,7 +30,10 @@ export default function Expenses() {
   const [expenses, setExpenses] = useState([]);
  
   const [editing, setEditing] = useState(null); // the expense being edited, or null
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // errors from save / delete
+  const [loadError, setLoadError] = useState(""); // errors from fetching data
+  // which filters the expenses on screen belong to
+  const [loadedKey, setLoadedKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
  
@@ -40,6 +44,8 @@ export default function Expenses() {
     let ignore = false; // ignore slow, outdated responses
  
     async function load() {
+      if (!householdId) return;
+ 
       try {
         const params = { month, year };
         if (categoryFilter) params.category = categoryFilter;
@@ -51,8 +57,10 @@ export default function Expenses() {
         if (ignore) return;
         setCategories(catRes.data);
         setExpenses(expRes.data);
+        setLoadedKey(`${month}-${year}-${categoryFilter}`);
+        setLoadError(""); // this load worked, so drop any old load error
       } catch (err) {
-        if (!ignore) setError(formatErrors(err.response?.data));
+        if (!ignore) setLoadError(formatErrors(err.response?.data));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -62,7 +70,14 @@ export default function Expenses() {
     return () => {
       ignore = true;
     };
-  }, [month, year, categoryFilter, refresh]);
+  }, [householdId, month, year, categoryFilter, refresh]);
+ 
+  // switching a filter starts fresh, without messages from the old one
+  function changeFilter(setter, value) {
+    setError("");
+    setLoadError("");
+    setter(value);
+  }
  
   function handleSaved() {
     setEditing(null);
@@ -88,11 +103,18 @@ export default function Expenses() {
  
   const total = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
  
+  // true while the rows we have belong to different filters than the ones selected
+  const isStale = loadedKey !== `${month}-${year}-${categoryFilter}`;
+ 
+  // must come after all the hooks above
+  if (!householdId) return <Navigate to="/household" replace />;
+ 
   if (loading) return <p className="page">Loading...</p>;
  
   return (
     <div className="page">
       <h1>Expenses</h1>
+      {loadError && <div className="error">{loadError}</div>}
       {error && <div className="error">{error}</div>}
  
       <div className="card">
@@ -123,7 +145,7 @@ export default function Expenses() {
         <div className="toolbar">
           <div>
             <label htmlFor="month">Month</label>
-            <select id="month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            <select id="month" value={month} onChange={(e) => changeFilter(setMonth, Number(e.target.value))}>
               {MONTHS.map((name, index) => (
                 <option key={name} value={index + 1}>
                   {name}
@@ -133,7 +155,7 @@ export default function Expenses() {
           </div>
           <div>
             <label htmlFor="year">Year</label>
-            <select id="year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            <select id="year" value={year} onChange={(e) => changeFilter(setYear, Number(e.target.value))}>
               {YEARS.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -146,7 +168,7 @@ export default function Expenses() {
             <select
               id="categoryFilter"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => changeFilter(setCategoryFilter, e.target.value)}
             >
               <option value="">All categories</option>
               {categories.map((c) => (
@@ -158,62 +180,66 @@ export default function Expenses() {
           </div>
         </div>
  
-        {expenses.length === 0 ? (
+        {isStale ? (
+          <p>{loadError ? "Expenses could not be loaded." : "Loading expenses..."}</p>
+        ) : expenses.length === 0 ? (
           <p>
             No expenses for {MONTHS[month - 1]} {year}.
           </p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Added by</th>
-                <th className="right">Amount</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((expense) => {
-                // owners can change anything; members only the expenses they added
-                const canChange = isOwner || expense.created_by === user.id;
-                return (
-                  <tr key={expense.id}>
-                    <td>{expense.date.split("-").reverse().join("-")}</td>
-                    <td>
-                      {expense.title}
-                      {expense.description && <div className="muted">{expense.description}</div>}
-                    </td>
-                    <td>{expense.category_name}</td>
-                    <td>{expense.created_by ?? "-"}</td>
-                    <td className="right">{formatMoney(expense.amount)}</td>
-                    <td>
-                      {canChange && (
-                        <>
-                          <button className="secondary" onClick={() => startEdit(expense)}>
-                            Edit
-                          </button>{" "}
-                          <button className="danger" onClick={() => handleDelete(expense)}>
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan="4" className="total">
-                  Total
-                </td>
-                <td className="right total">{formatMoney(total)}</td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Added by</th>
+                  <th className="right">Amount</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {expenses.map((expense) => {
+                  // owners can change anything; members only the expenses they added
+                  const canChange = isOwner || expense.created_by === user.id;
+                  return (
+                    <tr key={expense.id}>
+                      <td>{expense.date.split("-").reverse().join("-")}</td>
+                      <td>
+                        {expense.title}
+                        {expense.description && <div className="muted">{expense.description}</div>}
+                      </td>
+                      <td>{expense.category_name}</td>
+                      <td>{expense.created_by_name ?? "-"}</td>
+                      <td className="right">{formatMoney(expense.amount)}</td>
+                      <td>
+                        {canChange && (
+                          <>
+                            <button className="secondary" onClick={() => startEdit(expense)}>
+                              Edit
+                            </button>{" "}
+                            <button className="danger" onClick={() => handleDelete(expense)}>
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan="4" className="total">
+                    Total
+                  </td>
+                  <td className="right total">{formatMoney(total)}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </div>
     </div>

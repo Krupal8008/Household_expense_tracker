@@ -7,7 +7,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Budget, Category, Expense, Profile
+from .models import Budget, Category, Expense, Profile,generate_invite_code
 from .serializers import (
     BudgetSerializer,
     CategorySerializer,
@@ -81,7 +81,17 @@ class JoinHouseholdView(generics.GenericAPIView):
         profile.role = Profile.Role.MEMBER
         profile.save(update_fields=["household", "role"])
         return Response(HouseholdSerializer(household).data, status=status.HTTP_200_OK)
-
+    
+class RegenerateInviteCodeView(APIView):
+    # POST /api/household/invite-code/ -> owner replaces the code; the old one stops working
+    permission_classes = [IsAuthenticated, OwnerCanChange]
+ 
+    def post(self, request):
+        household = require_household(request.user)
+        household.invite_code = generate_invite_code()
+        household.save(update_fields=["invite_code"])
+        return Response(HouseholdSerializer(household).data)
+ 
 
 class MeView(generics.RetrieveAPIView):
     #tells frontend which user it is and which house they belong to 
@@ -167,7 +177,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
  
     def get_queryset(self):
         household = require_household(self.request.user)
-        queryset = Expense.objects.filter(household=household).select_related("category")
+        queryset = Expense.objects.filter(household=household).select_related("category", "created_by")
         # supports /api/expenses/?month=11&year=2026&category=3
         params = self.request.query_params
         month = int_param(params, "month")

@@ -361,3 +361,49 @@ class HouseholdPermissionTests(APITestCase):
             response.data[0]["username"],
             "charlie"
         )
+    def test_owner_can_regenerate_invite_code(self):
+ 
+        old_code = self.house_a.invite_code
+        self.client.force_authenticate(user=self.alice)
+ 
+        response = self.client.post("/api/household/invite-code/")
+ 
+        self.assertEqual(response.status_code, 200)
+        self.house_a.refresh_from_db()
+        self.assertNotEqual(self.house_a.invite_code, old_code)
+        self.assertEqual(
+            response.data["invite_code"],
+            self.house_a.invite_code
+        )
+ 
+    def test_member_cannot_regenerate_invite_code(self):
+ 
+        old_code = self.house_a.invite_code
+        self.client.force_authenticate(user=self.bob)
+ 
+        response = self.client.post("/api/household/invite-code/")
+ 
+        self.assertEqual(response.status_code, 403)
+        self.house_a.refresh_from_db()
+        self.assertEqual(self.house_a.invite_code, old_code)
+ 
+    def test_old_invite_code_stops_working(self):
+ 
+        old_code = self.house_a.invite_code
+        self.client.force_authenticate(user=self.alice)
+        self.client.post("/api/household/invite-code/")
+ 
+        newcomer = User.objects.create_user(
+            username="dana",
+            password="TestPassword123!"
+        )
+        self.client.force_authenticate(user=newcomer)
+ 
+        response = self.client.post(
+            "/api/household/join/",
+            {"invite_code": old_code},
+            format="json"
+        )
+ 
+        self.assertEqual(response.status_code, 400)
+ 

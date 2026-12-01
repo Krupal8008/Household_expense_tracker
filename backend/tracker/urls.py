@@ -9,6 +9,7 @@ from .views import (
     HouseholdMembersView,
     JoinHouseholdView,
     MeView,
+    RegenerateInviteCodeView,
     RegisterView,
     SummaryView,
 )
@@ -28,6 +29,7 @@ urlpatterns = [
     path("household/", HouseholdCreateView.as_view()),
     path("household/join/", JoinHouseholdView.as_view()),
     path("household/members/",HouseholdMembersView.as_view(),),
+    path("household/invite-code/", RegenerateInviteCodeView.as_view()),
     path("summary/", SummaryView.as_view()),
     path("", include(router.urls)),
 ]

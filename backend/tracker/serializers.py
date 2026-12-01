@@ -39,14 +39,19 @@ class BudgetSerializer(CategoryOfHouseholdMixin,serializers.ModelSerializer):
         model = Budget
         fields = ["id", "category", "amount", "month", "year"]
 
-class ExpenseSerializer(CategoryOfHouseholdMixin,serializers.ModelSerializer):
+
+    
+class ExpenseSerializer(CategoryOfHouseholdMixin, serializers.ModelSerializer):
     #foreing key only store the id number not the name. To display the namee we import it from category table
     category_name = serializers.CharField(source="category.name", read_only=True)
+    created_by_name = serializers.CharField(
+        source="created_by.username", read_only=True, default=None
+    )
 
     class Meta:
         model = Expense
         fields = ["id", "title", "amount", "date", "description",
-                  "category", "category_name", "created_by"]
+                  "category", "category_name", "created_by", "created_by_name"]
         read_only_fields = ["created_by"]
 
 class HouseholdSerializer(serializers.ModelSerializer):

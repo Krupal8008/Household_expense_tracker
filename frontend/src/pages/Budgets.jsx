@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import api from "../api/client";
 import { formatErrors } from "../api/errors";
+import { useAuth } from "../context/AuthContext";
+import { formatMoney } from "../utils/Format";
  
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -9,7 +12,7 @@ const MONTHS = [
  
 // One table row = one category. It receives data through PROPS from the page
 // and keeps only its own typing in local state.
-function BudgetRow({ category, budget, month, year, onChange, onError }) {
+function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }) {
   // useState only uses this starting value the FIRST time the row appears.
   // That is why the page must not show rows until the right month's data has loaded.
   const [value, setValue] = useState(budget ? budget.amount : "");
@@ -35,7 +38,10 @@ function BudgetRow({ category, budget, month, year, onChange, onError }) {
   }
  
   async function remove() {
-    if (!window.confirm(`Delete the category "${category.name}"?`)) return;
+    const message =
+      `Delete the category "${category.name}"?\n\n` +
+      "This also deletes its budgets for EVERY month. This can't be undone.";
+    if (!window.confirm(message)) return;
     onError("");
     try {
       await api.delete(`/categories/${category.id}/`);
@@ -44,6 +50,16 @@ function BudgetRow({ category, budget, month, year, onChange, onError }) {
       // e.g. "This category has expenses, so it can't be deleted."
       onError(formatErrors(err.response?.data));
     }
+  }
+ 
+  // members can look at budgets but not change them
+  if (!isOwner) {
+    return (
+      <tr>
+        <td>{category.name}</td>
+        <td>{budget ? formatMoney(budget.amount) : "Not set"}</td>
+      </tr>
+    );
   }
  
   return (
@@ -72,6 +88,10 @@ function BudgetRow({ category, budget, month, year, onChange, onError }) {
 }
  
 export default function Budgets() {
+  const { user } = useAuth();
+  const householdId = user.profile?.household?.id;
+  const isOwner = user.profile?.role === "owner";
+ 
   const today = new Date();
   const thisYear = today.getFullYear();
   const YEARS = [thisYear - 1, thisYear, thisYear + 1];
@@ -84,7 +104,8 @@ export default function Budgets() {
   // month to know whether the data on screen is current or still loading.
   const [loadedPeriod, setLoadedPeriod] = useState(null);
   const [newName, setNewName] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // errors from save / add / delete
+  const [loadError, setLoadError] = useState(""); // errors from fetching data
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0); // bump this number to reload the data
  
@@ -95,6 +116,8 @@ export default function Budgets() {
     let ignore = false; // becomes true if this run is replaced by a newer one
  
     async function load() {
+      if (!householdId) return;
+ 
       try {
         const [catRes, budRes] = await Promise.all([
           api.get("/categories/"),
@@ -104,8 +127,9 @@ export default function Budgets() {
         setCategories(catRes.data);
         setBudgets(budRes.data);
         setLoadedPeriod({ month, year });
+        setLoadError(""); // this load worked, so drop any old load error
       } catch (err) {
-        if (!ignore) setError(formatErrors(err.response?.data));
+        if (!ignore) setLoadError(formatErrors(err.response?.data));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -116,7 +140,14 @@ export default function Budgets() {
     return () => {
       ignore = true;
     };
-  }, [month, year, refresh]);
+  }, [householdId, month, year, refresh]);
+ 
+  // switching month or year starts fresh, without messages from the old one
+  function changePeriod(setter, value) {
+    setError("");
+    setLoadError("");
+    setter(value);
+  }
  
   async function addCategory(e) {
     e.preventDefault();
@@ -150,36 +181,42 @@ export default function Budgets() {
   const isStale =
     !loadedPeriod || loadedPeriod.month !== month || loadedPeriod.year !== year;
  
+  // must come after all the hooks above
+  if (!householdId) return <Navigate to="/household" replace />;
+ 
   if (loading) return <p className="page">Loading...</p>;
  
   return (
     <div className="page">
       <h1>Budgets</h1>
+      {loadError && <div className="error">{loadError}</div>}
       {error && <div className="error">{error}</div>}
  
-      <div className="card">
-        <h2>Add a category</h2>
-        <form className="toolbar" onSubmit={addCategory}>
-          <div>
-            <label htmlFor="newName">Name</label>
-            <input
-              id="newName"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Groceries"
-              required
-            />
-          </div>
-          <button type="submit">Add</button>
-        </form>
-      </div>
+      {isOwner && (
+        <div className="card">
+          <h2>Add a category</h2>
+          <form className="toolbar" onSubmit={addCategory}>
+            <div>
+              <label htmlFor="newName">Name</label>
+              <input
+                id="newName"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Groceries"
+                required
+              />
+            </div>
+            <button type="submit">Add</button>
+          </form>
+        </div>
+      )}
  
       <div className="card">
         <h2>Monthly budgets</h2>
         <div className="toolbar">
           <div>
             <label htmlFor="month">Month</label>
-            <select id="month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            <select id="month" value={month} onChange={(e) => changePeriod(setMonth, Number(e.target.value))}>
               {MONTHS.map((name, index) => (
                 <option key={name} value={index + 1}>
                   {name}
@@ -189,7 +226,7 @@ export default function Budgets() {
           </div>
           <div>
             <label htmlFor="year">Year</label>
-            <select id="year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            <select id="year" value={year} onChange={(e) => changePeriod(setYear, Number(e.target.value))}>
               {YEARS.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -199,37 +236,44 @@ export default function Budgets() {
           </div>
         </div>
  
-        {categories.length === 0 ? (
-          <div>
-            <p>No categories yet. Add your own above, or start with a ready-made set.</p>
-            <button onClick={addStarters}>Add starter categories</button>
-          </div>
-        ) : isStale ? (
-          <p>Loading budgets...</p>
+        {isStale ? (
+          <p>{loadError ? "Budgets could not be loaded." : "Loading budgets..."}</p>
+        ) : categories.length === 0 ? (
+          isOwner ? (
+            <div>
+              <p>No categories yet. Add your own above, or start with a ready-made set.</p>
+              <button onClick={addStarters}>Add starter categories</button>
+            </div>
+          ) : (
+            <p>No categories yet. Ask the household owner to add some.</p>
+          )
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Budget for {MONTHS[month - 1]}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((category) => (
-                <BudgetRow
-                  // changing the key makes React rebuild the row, resetting its typed value
-                  key={`${category.id}-${month}-${year}`}
-                  category={category}
-                  budget={budgetByCategory[category.id]}
-                  month={month}
-                  year={year}
-                  onChange={reload}
-                  onError={setError}
-                />
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Budget for {MONTHS[month - 1]}</th>
+                  {isOwner && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((category) => (
+                  <BudgetRow
+                    // changing the key makes React rebuild the row, resetting its typed value
+                    key={`${category.id}-${month}-${year}`}
+                    category={category}
+                    budget={budgetByCategory[category.id]}
+                    month={month}
+                    year={year}
+                    isOwner={isOwner}
+                    onChange={reload}
+                    onError={setError}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
