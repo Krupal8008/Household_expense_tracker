@@ -98,3 +98,16 @@ class MeSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "username", "email", "profile"]
+
+class HouseholdMemberSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(
+        source="user.id",
+        read_only=True
+    )
+    username = serializers.CharField(
+        source="user.username",
+        read_only=True
+    )
+    class Meta:
+        model = Profile
+        fields = ["user_id","username","role"]

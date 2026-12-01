@@ -16,6 +16,7 @@ from .serializers import (
     JoinHouseholdSerializer,
     MeSerializer,
     RegisterSerializer,
+    HouseholdMemberSerializer,
 )
 from .Permissions import OwnerCanChange, OwnExpenseOrOwner
 
@@ -89,6 +90,20 @@ class MeView(generics.RetrieveAPIView):
  
     def get_object(self):
         return self.request.user
+
+
+class HouseholdMembersView(generics.ListAPIView):
+    serializer_class = HouseholdMemberSerializer
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self):
+        household = require_household(self.request.user)
+        return (
+            Profile.objects
+            .filter(household=household)
+            .select_related("user")
+            .order_by("role", "user__username")
+        )
+
 
 
 
