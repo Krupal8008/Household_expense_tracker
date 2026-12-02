@@ -10,6 +10,8 @@ from .views import (
     JoinHouseholdView,
     MeView,
     RegenerateInviteCodeView,
+    ForgotPasswordView,
+    ResetPasswordView,
     RegisterView,
     SummaryView,
 )
@@ -30,6 +32,8 @@ urlpatterns = [
     path("household/join/", JoinHouseholdView.as_view()),
     path("household/members/",HouseholdMembersView.as_view(),),
     path("household/invite-code/", RegenerateInviteCodeView.as_view()),
+    path("auth/forgot-password/", ForgotPasswordView.as_view()),
+    path("auth/reset-password/", ResetPasswordView.as_view()),
     path("summary/", SummaryView.as_view()),
     path("", include(router.urls)),
 ]

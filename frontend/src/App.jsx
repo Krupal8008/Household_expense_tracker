@@ -6,6 +6,8 @@ import Dashboard from "./pages/Dashboard";
 import Household from "./pages/Household";
 import Budgets from "./pages/Budgets";
 import Expenses from "./pages/Expenses";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 
 // Each <Route> says: "when the URL is this path, show this page."
@@ -15,6 +17,8 @@ export default function App() {
       {/* public pages */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* private pages: wrapped in ProtectedRoute */}
       <Route

@@ -72,6 +72,7 @@ class JoinHouseholdSerializer(serializers.Serializer):
         
 
 class RegisterSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(required=True, allow_blank=False)
     # client can write password not view it. response is never sent from this field
     password = serializers.CharField(write_only=True)
  

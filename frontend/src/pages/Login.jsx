@@ -59,7 +59,9 @@ export default function Login() {
           {submitting ? "Logging in..." : "Log in"}
         </button>
       </form>
-
+      <p>
+        <Link to="/forgot-password">Forgot password?</Link>
+      </p>
       <p>
         New here? <Link to="/register">Create an account</Link>
       </p>

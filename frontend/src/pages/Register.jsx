@@ -64,6 +64,7 @@ export default function Register() {
           autoCapitalize="off"
           autoCorrect="off"
           onChange={(e) => setEmail(e.target.value)}
+          required
         />
 
         <label htmlFor="password">Password (at least 8 characters)</label>

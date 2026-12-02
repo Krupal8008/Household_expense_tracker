@@ -1,3 +1,9 @@
+from django.conf import settings
+from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from decimal import Decimal 
 from django.db import transaction
 from django.db.models import ProtectedError, Sum
@@ -19,6 +25,7 @@ from .serializers import (
     HouseholdMemberSerializer,
 )
 from .Permissions import OwnerCanChange, OwnExpenseOrOwner
+User=get_user_model()
 
 #helper functions for repetetive tasks
 def require_household(user):
@@ -66,10 +73,104 @@ class HouseholdCreateView(generics.CreateAPIView):
             profile.role = Profile.Role.OWNER  #person making the house becomes the owner
             profile.save(update_fields=["household", "role"])
 
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    def post(self, request):
+        username = request.data.get("username")
+        email = request.data.get("email")
+        if (
+            not isinstance(username, str)
+            or not isinstance(email, str)
+            or not username.strip()
+            or not email.strip()
+        ):
+            return Response(
+                {"detail": "Username and email are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        username = username.strip()
+        email = email.strip()
+
+        # Both details must belong to the same active account.
+        user = User.objects.filter(
+            username__iexact=username,
+            email__iexact=email,
+            is_active=True,
+        ).first()
+
+        response_data = {
+            "message": (
+                "If the username and email match an active account, "
+                "a reset option will be available below."
+            )
+        }
+
+        # DEMO ONLY: show the token to the user on the local development site.
+        # Never expose password-reset tokens this way in production.
+        if user and settings.DEBUG:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+
+            response_data["uid"] = uid
+            response_data["token"] = token
+
+        return Response(response_data, status=status.HTTP_200_OK)
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        uid = request.data.get("uid")
+        token = request.data.get("token")
+        new_password = request.data.get("new_password")
+
+        if not all([uid, token, new_password]):
+            return Response(
+                {"detail": "All fields are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            user = User.objects.get(pk=user_id, is_active=True)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response(
+                {"detail": "Invalid or expired reset link."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Check whether the token is valid and has not expired.
+        if not default_token_generator.check_token(user, token):
+            return Response(
+                {"detail": "Invalid or expired reset link."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Apply the same password validators used during registration.
+        try:
+            password_validation.validate_password(new_password, user)
+        except DjangoValidationError as error:
+            return Response(
+                {"new_password": error.messages},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+
+        return Response(
+            {"message": "Password changed successfully. You can now log in."},
+            status=status.HTTP_200_OK,
+        )
+
+
 class JoinHouseholdView(generics.GenericAPIView):
     serializer_class = JoinHouseholdSerializer
     permission_classes = [IsAuthenticated]
- 
+
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -85,7 +186,6 @@ class JoinHouseholdView(generics.GenericAPIView):
 class RegenerateInviteCodeView(APIView):
     # POST /api/household/invite-code/ -> owner replaces the code; the old one stops working
     permission_classes = [IsAuthenticated, OwnerCanChange]
- 
     def post(self, request):
         household = require_household(request.user)
         household.invite_code = generate_invite_code()
