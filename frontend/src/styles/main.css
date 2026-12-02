@@ -1080,3 +1080,22 @@ tbody tr:hover {
     transition-duration: 0.01ms !important;
   }
 }
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.navbar-username {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}

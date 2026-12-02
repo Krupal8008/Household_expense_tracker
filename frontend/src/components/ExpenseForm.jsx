@@ -1,7 +1,7 @@
 import { useState } from "react";
 import api from "../api/client";
 import { formatErrors } from "../api/errors";
- 
+
 // Today's date as YYYY-MM-DD in the user's LOCAL time zone.
 // (toISOString() uses UTC, which gives yesterday's date for part of the night in India.)
 function todayLocal() {
@@ -9,14 +9,14 @@ function todayLocal() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
- 
+
 // One form for BOTH adding and editing:
 //   initial = null     -> add a new expense
 //   initial = expense  -> edit that expense
 // The parent page passes data in as props and gets told about results via callbacks.
 export default function ExpenseForm({ categories, initial, onSaved, onCancel, onError }) {
   const editing = Boolean(initial);
- 
+
   // Each field starts from the expense being edited, or from a sensible default
   const [title, setTitle] = useState(initial?.title ?? "");
   const [amount, setAmount] = useState(initial?.amount ?? "");
@@ -24,12 +24,12 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
   const [categoryId, setCategoryId] = useState(initial?.category ?? categories[0]?.id ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [saving, setSaving] = useState(false);
- 
+
   async function handleSubmit(e) {
     e.preventDefault();
     onError("");
     setSaving(true);
- 
+
     const payload = {
       title: title.trim(),
       amount,
@@ -37,7 +37,7 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
       category: Number(categoryId),
       description,
     };
- 
+
     try {
       if (editing) {
         await api.patch(`/expenses/${initial.id}/`, payload);
@@ -55,9 +55,9 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
       setSaving(false);
     }
   }
- 
+
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} autoComplete="off">
       <div className="form-grid">
         <div>
           <label htmlFor="title">Title</label>
@@ -66,10 +66,13 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Vegetables"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             required
           />
         </div>
- 
+
         <div>
           <label htmlFor="amount">Amount (₹)</label>
           <input
@@ -82,7 +85,7 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
             required
           />
         </div>
- 
+
         <div>
           <label htmlFor="date">Date</label>
           <input
@@ -93,7 +96,7 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
             required
           />
         </div>
- 
+
         <div>
           <label htmlFor="category">Category</label>
           <select
@@ -109,16 +112,19 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
             ))}
           </select>
         </div>
- 
+
         <div className="wide">
           <label htmlFor="description">Note (optional)</label>
           <input
             id="description"
             value={description}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
- 
+
         <div className="wide">
           <button type="submit" disabled={saving}>
             {saving ? "Saving..." : editing ? "Save changes" : "Add expense"}
@@ -133,4 +139,3 @@ export default function ExpenseForm({ categories, initial, onSaved, onCancel, on
     </form>
   );
 }
- 

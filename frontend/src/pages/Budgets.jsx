@@ -4,12 +4,12 @@ import api from "../api/client";
 import { formatErrors } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
 import { formatMoney } from "../utils/Format";
- 
+
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
- 
+
 // One table row = one category. It receives data through PROPS from the page
 // and keeps only its own typing in local state.
 function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }) {
@@ -17,7 +17,7 @@ function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }
   // That is why the page must not show rows until the right month's data has loaded.
   const [value, setValue] = useState(budget ? budget.amount : "");
   const [saving, setSaving] = useState(false);
- 
+
   async function save() {
     onError("");
     setSaving(true);
@@ -36,7 +36,7 @@ function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }
       setSaving(false);
     }
   }
- 
+
   async function remove() {
     const message =
       `Delete the category "${category.name}"?\n\n` +
@@ -51,7 +51,7 @@ function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }
       onError(formatErrors(err.response?.data));
     }
   }
- 
+
   // members can look at budgets but not change them
   if (!isOwner) {
     return (
@@ -61,7 +61,7 @@ function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }
       </tr>
     );
   }
- 
+
   return (
     <tr>
       <td>{category.name}</td>
@@ -86,16 +86,16 @@ function BudgetRow({ category, budget, month, year, isOwner, onChange, onError }
     </tr>
   );
 }
- 
+
 export default function Budgets() {
   const { user } = useAuth();
   const householdId = user.profile?.household?.id;
   const isOwner = user.profile?.role === "owner";
- 
+
   const today = new Date();
   const thisYear = today.getFullYear();
   const YEARS = [thisYear - 1, thisYear, thisYear + 1];
- 
+
   const [month, setMonth] = useState(today.getMonth() + 1); // JS months are 0-11, ours are 1-12
   const [year, setYear] = useState(thisYear);
   const [categories, setCategories] = useState([]);
@@ -108,16 +108,16 @@ export default function Budgets() {
   const [loadError, setLoadError] = useState(""); // errors from fetching data
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0); // bump this number to reload the data
- 
+
   const reload = () => setRefresh((n) => n + 1);
- 
+
   // Fetch data when the page opens, and again whenever month, year or refresh changes
   useEffect(() => {
     let ignore = false; // becomes true if this run is replaced by a newer one
- 
+
     async function load() {
       if (!householdId) return;
- 
+
       try {
         const [catRes, budRes] = await Promise.all([
           api.get("/categories/"),
@@ -135,20 +135,20 @@ export default function Budgets() {
       }
     }
     load();
- 
+
     // cleanup: runs before the next run of this effect (or when leaving the page)
     return () => {
       ignore = true;
     };
   }, [householdId, month, year, refresh]);
- 
+
   // switching month or year starts fresh, without messages from the old one
   function changePeriod(setter, value) {
     setError("");
     setLoadError("");
     setter(value);
   }
- 
+
   async function addCategory(e) {
     e.preventDefault();
     setError("");
@@ -160,7 +160,7 @@ export default function Budgets() {
       setError(formatErrors(err.response?.data));
     }
   }
- 
+
   // Handy for a first run and for demos: creates five common categories
   async function addStarters() {
     setError("");
@@ -173,25 +173,25 @@ export default function Budgets() {
       setError(formatErrors(err.response?.data));
     }
   }
- 
+
   // Look up a category's budget by id: { 3: {...budget}, 5: {...budget} }
   const budgetByCategory = Object.fromEntries(budgets.map((b) => [b.category, b]));
- 
+
   // true while the budgets on screen belong to a different month than the one selected
   const isStale =
     !loadedPeriod || loadedPeriod.month !== month || loadedPeriod.year !== year;
- 
+
   // must come after all the hooks above
   if (!householdId) return <Navigate to="/household" replace />;
- 
+
   if (loading) return <p className="page">Loading...</p>;
- 
+
   return (
     <div className="page">
       <h1>Budgets</h1>
       {loadError && <div className="error">{loadError}</div>}
       {error && <div className="error">{error}</div>}
- 
+
       {isOwner && (
         <div className="card">
           <h2>Add a category</h2>
@@ -203,6 +203,9 @@ export default function Budgets() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Groceries"
+                autoComplete="off"
+                spellCheck={false}
+                autoCorrect="off"
                 required
               />
             </div>
@@ -210,7 +213,7 @@ export default function Budgets() {
           </form>
         </div>
       )}
- 
+
       <div className="card">
         <h2>Monthly budgets</h2>
         <div className="toolbar">
@@ -235,7 +238,7 @@ export default function Budgets() {
             </select>
           </div>
         </div>
- 
+
         {isStale ? (
           <p>{loadError ? "Budgets could not be loaded." : "Loading budgets..."}</p>
         ) : categories.length === 0 ? (
@@ -279,4 +282,3 @@ export default function Budgets() {
     </div>
   );
 }
- 
